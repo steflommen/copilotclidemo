@@ -12,6 +12,8 @@ const entries = await getCollection('jobs');
 const jobs: Job[] = sortByNewest(
     entries.map((entry) => ({ slug: entry.id, ...entry.data })),
 );
+const departments = [...new Set(jobs.map((job) => job.department))].sort();
+const locations = [...new Set(jobs.map((job) => job.location))].sort();
 ---
 
 <Layout title="Caldova Careers — Open roles">
@@ -26,15 +28,77 @@ const jobs: Job[] = sortByNewest(
 
     <h2 class="text-2xl font-medium mb-6 text-slate-100">Open roles</h2>
 
-    {jobs.length === 0 ? (
-      <EmptyState text="There are no open roles right now. Check back soon." />
-    ) : (
+    <div data-jobs={JSON.stringify(jobs)} id="role-filters">
+      <div class="flex flex-col sm:flex-row sm:items-end gap-4 mb-6">
+        <div>
+          <label for="department-filter" class="block text-slate-200 mb-2">Department</label>
+          <select id="department-filter" data-testid="department-filter" class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-slate-100 focus:outline-2 focus:outline-offset-2 focus:outline-blue-500">
+            <option value="">All departments</option>
+            {departments.map((department) => <option value={department}>{department}</option>)}
+          </select>
+        </div>
+        <div>
+          <label for="location-filter" class="block text-slate-200 mb-2">Location</label>
+          <select id="location-filter" data-testid="location-filter" class="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-slate-100 focus:outline-2 focus:outline-offset-2 focus:outline-blue-500">
+            <option value="">All locations</option>
+            {locations.map((location) => <option value={location}>{location}</option>)}
+          </select>
+        </div>
+        <button type="button" data-testid="reset-filters" class="rounded-lg border border-slate-600 px-4 py-2 text-slate-100 hover:bg-slate-800 focus:outline-2 focus:outline-offset-2 focus:outline-blue-500">
+          Reset filters
+        </button>
+      </div>
+      <p class="mb-4 text-slate-300" data-testid="filter-status" aria-live="polite">
+        Showing {jobs.length} {jobs.length === 1 ? 'role' : 'roles'}
+      </p>
       <div
         class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
         data-testid="roles-grid"
+        hidden={jobs.length === 0}
       >
         {jobs.map((job) => <RoleCard job={job} />)}
       </div>
-    )}
+      <div data-testid="filter-empty-state" hidden={jobs.length > 0}>
+        <EmptyState text={jobs.length === 0
+          ? 'There are no open roles right now. Check back soon.'
+          : 'No roles match these filters. Try changing or resetting your filters.'} />
+      </div>
+    </div>
   </div>
 </Layout>
+
+<script>
+  import { filterJobs } from '../lib/jobs';
+  import type { Job } from '../types/job';
+
+  const container = document.querySelector<HTMLElement>('#role-filters');
+  if (container) {
+    const jobs: Job[] = JSON.parse(container.dataset.jobs ?? '[]');
+    const department = container.querySelector<HTMLSelectElement>('#department-filter')!;
+    const location = container.querySelector<HTMLSelectElement>('#location-filter')!;
+    const reset = container.querySelector<HTMLButtonElement>('[data-testid="reset-filters"]')!;
+    const grid = container.querySelector<HTMLElement>('[data-testid="roles-grid"]')!;
+    const empty = container.querySelector<HTMLElement>('[data-testid="filter-empty-state"]')!;
+    const status = container.querySelector<HTMLElement>('[data-testid="filter-status"]')!;
+    const cards = container.querySelectorAll<HTMLElement>('[data-testid="role-card"]');
+
+    function updateFilters(): void {
+      const matches = filterJobs(jobs, { department: department.value, location: location.value });
+      const matchingSlugs = new Set(matches.map((job) => job.slug));
+      cards.forEach((card) => {
+        card.hidden = !matchingSlugs.has(card.dataset.jobId ?? '');
+      });
+      grid.hidden = matches.length === 0;
+      empty.hidden = matches.length !== 0;
+      status.textContent = `Showing ${matches.length} ${matches.length === 1 ? 'role' : 'roles'}`;
+    }
+
+    department.addEventListener('change', updateFilters);
+    location.addEventListener('change', updateFilters);
+    reset.addEventListener('click', () => {
+      department.value = '';
+      location.value = '';
+      updateFilters();
+    });
+  }
+</script>
