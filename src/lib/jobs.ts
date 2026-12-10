@@ -7,6 +7,17 @@
  */
 import type { Job } from '../types/job';
 
+/** Filter by exact department and location; empty values include all jobs. */
+export function filterJobs(
+    jobs: Job[],
+    filters: { department: string; location: string },
+): Job[] {
+    return jobs.filter((job) =>
+        (!filters.department || job.department === filters.department)
+        && (!filters.location || job.location === filters.location),
+    );
+}
+
 /** Return jobs sorted by posted date, newest first (does not mutate input). */
 export function sortByNewest(jobs: Job[]): Job[] {
     return [...jobs].sort(
